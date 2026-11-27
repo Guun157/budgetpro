@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#111015">
+    <title>S&amp;B Smart Budget</title>
+    <link rel="stylesheet" href="stylr.css">
+    <link rel="icon" type="image/png" href="brand-logo.png">
+</head>
+<body>
+<a href="#main-content" class="skip-link" data-i18n="skip">Skip to content</a>
+
+<!-- LOGIN / SIGNUP -->
+<section id="authSection" class="auth-section">
+    <div class="auth-card">
+        <div class="language-area">
+            <label for="languageSelectAuth" data-i18n="language">Language</label>
+            <select id="languageSelectAuth">
+                <option value="ko">&#54620;&#44397;&#50612;</option>
+                <option value="en">English</option>
+                <option value="mn">&#1052;&#1086;&#1085;&#1075;&#1086;&#1083;</option>
+            </select>
+        </div>
+
+        <div class="brand-lockup auth-brand">
+            <img class="brand-logo" src="brand-logo.png" alt="">
+            <h1 class="brand-title">S&amp;B Smart Budget</h1>
+        </div>
+        <p class="subtitle" data-i18n="subtitle">Manage your income and expenses at a glance.</p>
+
+        <div class="auth-tabs">
+            <button id="loginTab" class="tab active" data-i18n="login">Log in</button>
+            <button id="signupTab" class="tab" data-i18n="signup">Sign up</button>
+        </div>
+
+        <form id="authForm">
+            <label for="email" data-i18n="email">Email</label>
+            <input type="email" id="email" placeholder="Enter your email" required>
+
+            <label for="password" data-i18n="password">Password</label>
+            <input type="password" id="password" placeholder="Enter your password" minlength="6" required>
+
+            <div id="confirmPasswordBox" class="hidden">
+                <label for="confirmPassword" data-i18n="confirmPassword">Confirm password</label>
+                <input type="password" id="confirmPassword" placeholder="Re-enter your password">
+            </div>
+
+            <button type="submit" id="authSubmit" class="primary-btn" data-i18n="login">Log in</button>
+        </form>
+        <p id="authMessage" class="message" role="status" aria-live="polite"></p>
+    </div>
+</section>
+
+<!-- MAIN APP -->
+<div id="appSection" class="container hidden">
+
+    <header class="header">
+        <div class="brand-lockup header-brand">
+            <img class="brand-logo" src="brand-logo.png" alt="">
+            <div class="brand-copy">
+                <h1 class="brand-title">S&amp;B Smart Budget</h1>
+                <p data-i18n="subtitle">Manage your income and expenses at a glance.</p>
+            </div>
+        </div>
+
+        <div class="user-area">
+            <span id="userEmail"></span>
+            <select id="languageSelect" aria-label="Language">
+                <option value="ko">&#54620;&#44397;&#50612;</option>
+                <option value="en">English</option>
+                <option value="mn">&#1052;&#1086;&#1085;&#1075;&#1086;&#1083;</option>
+            </select>
+            <button id="logoutBtn" class="logout-btn" data-i18n="logout">Log out</button>
+        </div>
+    </header>
+
+    <button type="button" id="calendarReminderToast" class="calendar-reminder-toast hidden" aria-live="assertive"></button>
+
+    <nav id="sectionMenu" class="section-menu" aria-label="Main menu" data-i18n-aria="navMenuAria">
+        <button type="button" id="sectionMenuToggle" class="section-menu-toggle" aria-expanded="false">&#9776;<span>Menu</span></button>
+        <div id="sectionMenuItems" class="section-menu-items hidden">
+            <button type="button" data-section="entrySection" data-i18n="navFinance">Transactions</button>
+            <button type="button" data-section="savingsSection" data-i18n="navSavings">Savings</button>
+            <button type="button" data-section="achievementsSection" data-i18n="navAchievements">My achievements</button>
+            <button type="button" data-section="calendarSection" data-i18n="navCalendar">Calendar</button>
+            <button type="button" data-section="advancedReportSection" data-i18n="navReport">Reports</button>
+        </div>
+    </nav>
+
+    <!-- MONTH SELECTOR -->
+    <section class="month-toolbar">
+        <button type="button" id="prevMonthBtn" aria-label="Previous month">&#8592;</button>
+        <input type="month" id="monthPicker">
+        <button type="button" id="nextMonthBtn" aria-label="Next month">&#8594;</button>
+        <button type="button" id="refreshBtn" class="refresh-btn" data-i18n="refresh">Refresh</button>
+    </section>
+
+    <main id="main-content" class="main-content">
+
+        <!-- ADD TRANSACTION -->
+        <section id="entrySection" class="panel app-view">
+                <!-- SUMMARY -->
+                <section class="summary">
+                    <div class="summary-card balance">
+                        <span data-i18n="balance">Total balance</span>
+                        <h2 id="balance">0</h2>
+                        <small data-i18n="balanceDesc">Income minus expenses for the selected month</small>
+                    </div>
+            
+                    <div class="summary-card income">
+                        <span data-i18n="income">Income</span>
+                        <h2 id="totalIncome">0</h2>
+                        <small data-i18n="incomeDesc">Income for the selected month</small>
+                    </div>
+            
+                    <div class="summary-card expense">
+                        <span data-i18n="expense">Expenses</span>
+                        <h2 id="totalExpense">0</h2>
+                        <small data-i18n="expenseDesc">Expenses for the selected month</small>
+                    </div>
+                </section>
+
+            <h2 data-i18n="addTitle">Add a transaction</h2>
+            <p class="description" data-i18n="addDesc">Record your income and expenses.</p>
+
+            <form id="transactionForm">
+                <div class="type-buttons">
+                    <button type="button" id="incomeBtn" class="type-btn active-income" aria-pressed="true" data-i18n="income">Income</button>
+                    <button type="button" id="expenseBtn" class="type-btn" aria-pressed="false" data-i18n="expense">Expenses</button>
+                </div>
+
+                <input type="hidden" id="type" value="income">
+
+                <div class="receipt-scan-box">
+                    <label for="receiptImage" data-i18n="receiptUpload">Upload receipt photo</label>
+                    <input type="file" id="receiptImage" accept="image/*" capture="environment">
+                    <p id="receiptScanStatus" class="receipt-scan-status" role="status" aria-live="polite"></p>
+                </div>
+
+                <label for="amount" data-i18n="amount">Amount</label>
+                <input type="number" id="amount" min="1" step="1" placeholder="Enter an amount" required>
+
+                <label for="category" data-i18n="category">Category</label>
+                <select id="category" required></select>
+
+                <label for="description" data-i18n="description">Description</label>
+                <input type="text" id="description" maxlength="50" placeholder="Enter a description" required>
+
+                <label for="date" data-i18n="date">Date</label>
+                <input type="date" id="date" required>
+
+                <button type="submit" class="primary-btn" data-i18n="addButton">Add transaction</button>
+            </form>
+            <p id="appMessage" class="message" role="status" aria-live="polite"></p>
+
+
+        <!-- TRANSACTIONS -->
+        <div class="transaction-history">
+            <h2 data-i18n="historyTitle">Transaction history</h2>
+            <p class="description" data-i18n="historyDesc">Transactions for the selected month</p>
+
+            <div class="filter-buttons">
+                <button class="filter-btn active" data-filter="all" data-i18n="all">All</button>
+                <button class="filter-btn" data-filter="income" data-i18n="income">Income</button>
+                <button class="filter-btn" data-filter="expense" data-i18n="expense">Expenses</button>
+            </div>
+
+            <div id="transactionList" class="transaction-list">
+                <p class="empty-message" data-i18n="loading">Loading...</p>
+            </div>
+        </div>
+        </section>
+    </main>
+
+    <!-- EXPENSE ANALYSIS -->
+    <section id="analysisSection" class="panel analysis-panel app-view">
+        <h2 data-i18n="analysisTitle">Expense analysis</h2>
+        <p class="description" data-i18n="analysisDesc">Expenses by category</p>
+        <div id="expenseAnalysis" class="analysis-content"></div>
+    </section>
+
+    <!-- MONTHLY COMPARISON -->
+    <section id="comparisonSection" class="panel app-view">
+        <h2 data-i18n="comparisonTitle">Monthly comparison</h2>
+        <p class="description" data-i18n="comparisonDesc">Compare this month with previous months.</p>
+        <div id="monthComparison" class="comparison-grid"></div>
+        <div id="selectedMonthDetail" class="selected-month-detail"></div>
+    </section>
+
+    <!-- SAVINGS -->
+    <section id="savingsSection" class="panel app-view hidden">
+        <h2 data-i18n="svTitle">Savings goals</h2>
+        <p class="description" data-i18n="svDesc">Create savings goals and add money to them.</p>
+        <form id="savingsPlanForm" class="savings-plan-form">
+            <label><span data-i18n="svName">Savings name</span><input id="savingsPlanName" type="text" maxlength="40" required></label>
+            <label><span data-i18n="svStart">Start date</span><input id="savingsStartDate" type="date" required></label>
+            <label><span data-i18n="svEnd">End date</span><input id="savingsEndDate" type="date" required></label>
+            <label><span data-i18n="svTarget">Target amount</span><input id="savingsTargetAmount" type="number" min="1" step="1" required></label>
+            <button type="submit" class="primary-btn" data-i18n="svCreate">Create savings</button>
+        </form>
+        <div id="savingsPlanList" class="savings-plan-list"></div>
+        <section id="selectedSavingsPlan" class="selected-savings-plan hidden" aria-live="polite"></section>
+    </section>
+
+    <!-- ACHIEVEMENTS -->
+    <section id="achievementsSection" class="panel app-view hidden">
+        <h2 data-i18n="acTitle">My achievements</h2>
+        <p class="description" data-i18n="acDesc">Completed savings goals appear here.</p>
+        <div id="achievementsList" class="achievements-list"></div>
+    </section>
+
+    <section id="calendarSection" class="panel app-view hidden">
+        <h2 data-i18n="calTitle">Calendar</h2>
+        <p class="description" data-i18n="calDesc">Manage daily plans, income, bills, and notes.</p>
+        <div class="calendar-toolbar">
+            <button type="button" id="calendarPrev" aria-label="Previous month">&#8592;</button>
+            <strong id="calendarMonthLabel"></strong>
+            <button type="button" id="calendarNext" aria-label="Next month">&#8594;</button>
+        </div>
+        <div id="calendarWeekdays" class="calendar-weekdays"></div>
+        <div id="calendarGrid" class="calendar-grid"></div>
+        <section class="calendar-day-panel">
+            <h3><span data-i18n="calSelected">Selected day</span>: <span id="calendarSelectedDate"></span></h3>
+            <div id="calendarDayEntries" class="calendar-day-entries"></div>
+        </section>
+        <form id="calendarEntryForm" class="calendar-entry-form">
+            <h3 data-i18n="calAddTitle">Add an entry</h3>
+            <label><span data-i18n="calDate">Date</span><input id="calendarEntryDate" type="date" required></label>
+            <label><span data-i18n="calType">Type</span>
+                <select id="calendarEntryType">
+                    <option value="plan" data-i18n="calPlan">Plan</option>
+                    <option value="income" data-i18n="calIncome">Expected income</option>
+                    <option value="bill" data-i18n="calBill">Bill to pay</option>
+                    <option value="note" data-i18n="calNoteType">Note</option>
+                </select>
+            </label>
+            <label><span data-i18n="calTitleLabel">Title</span><input id="calendarEntryTitle" type="text" maxlength="80" required></label>
+            <label id="calendarAmountField"><span data-i18n="calAmount">Amount</span><input id="calendarEntryAmount" type="number" min="1" step="1"></label>
+            <label class="calendar-full-width"><span data-i18n="calNote">Note</span><textarea id="calendarEntryNote" maxlength="500" rows="3"></textarea></label>
+            <label class="calendar-full-width"><span data-i18n="calReminder">Reminder time</span><input id="calendarEntryReminder" type="datetime-local"></label>
+            <button type="button" id="calendarRepeatToggle" class="calendar-repeat-toggle calendar-full-width" aria-pressed="false" data-i18n="calMonthly">&#x0421;&#x0430;&#x0440; &#x0431;&#x04AF;&#x0440; &#x0434;&#x0430;&#x0432;&#x0442;&#x0430;&#x0445</button>
+            <button type="submit" class="primary-btn calendar-full-width" data-i18n="calSave">Save</button>
+        </form>
+        <div class="calendar-notifications">
+            <button type="button" id="calendarNotificationBtn" class="secondary-btn" data-i18n="calEnableNotify">Enable browser notifications</button>
+            <p id="calendarStatus" role="status" aria-live="polite"></p>
+        </div>
+    </section>
+
+    <!-- REPORT -->
+    <section id="advancedReportSection" class="panel app-view hidden">
+        <div class="report-heading">
+            <h2 data-i18n="reportTitle">Monthly statistics and reports</h2>
+        </div>
+
+        <div id="reportSummary" class="report-summary-grid"></div>
+
+        <div class="report-columns">
+            <div class="report-panel">
+                <h3 data-i18n="trendTitle">Income and expenses for the last 6 months</h3>
+                <div id="reportTrend"></div>
+            </div>
+            <div class="report-panel">
+                <h3 data-i18n="categoryReportTitle">Expense categories for the selected month</h3>
+                <div id="reportCategories"></div>
+            </div>
+        </div>
+
+        <div class="download-report-buttons">
+            <button type="button" id="excelDownloadBtn" data-i18n="excel">Download Excel</button>
+            <button type="button" id="pdfDownloadBtn" data-i18n="pdf">Download PDF</button>
+        </div>
+    </section>
+
+    <footer data-i18n="footer">S&B Smart Budget | Manage your money smartly.</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script type="module" src="script.js"></script>
+<footer class="customer-footer">
+    <h3>고객센터</h3>
+    <p>문의가 필요하시면 아래 연락처로 연락해 주세요.</p>
+    <div class="customer-contact">
+        <p>&#128222; <strong>전화</strong>: <a href="tel:01000000000">010-0000-0000</a></p>
+        <p>&#9993; <strong>이메일</strong>: <a href="mailto:batzayanomin63@gmail.com">batzayanomin63@gmail.com</a></p>
+    </div>
+    <p class="copyright">&copy; 2026 S&amp;B Smart Budget. 모든 권리 보유.</p>
+</footer>
+<script>if (location.protocol === "file:") console.warn("For local accounts, open this app with VS Code Live Server (localhost).");</script>
+</body>
+</html>
