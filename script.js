@@ -1125,7 +1125,8 @@ function remoteCollectionRef(uid, name) {
 
 function readLocalCollection(uid, name) {
     if (firebaseConfigured) {
-        return remoteCollectionCache.get(`${uid}:${name}`) || [];
+        const cached = remoteCollectionCache.get(`${uid}:${name}`);
+        if (cached) return cached;
     }
 
     try {
@@ -1138,6 +1139,15 @@ function readLocalCollection(uid, name) {
 }
 
 function writeLocalCollection(uid, name, records) {
+    // Keep a device copy even when Firebase is enabled, so a quick close or
+    // a temporary network failure cannot make recent changes disappear.
+    try {
+        localStorage.setItem(localCollectionKey(uid, name), JSON.stringify(records));
+    } catch (error) {
+        console.error("Could not save the device backup:", error);
+        if (!firebaseConfigured) throw error;
+    }
+
     if (firebaseConfigured) {
         const key = `${uid}:${name}`;
         const previous = remoteCollectionCache.get(key) || [];
@@ -1149,8 +1159,6 @@ function writeLocalCollection(uid, name, records) {
         });
         return;
     }
-
-    localStorage.setItem(localCollectionKey(uid, name), JSON.stringify(records));
 }
 
 async function syncRemoteCollection(uid, name, previous, records) {
@@ -1199,12 +1207,44 @@ function queueRemoteWrite(uid, name, id, operation) {
 async function loadRemoteCollections(uid) {
     await Promise.all(firestoreCollections.map(async name => {
         const snapshot = await getDocs(remoteCollectionRef(uid, name));
-        remoteCollectionCache.set(
-            `${uid}:${name}`,
-            snapshot.docs.map(item => ({ id: item.id, ...item.data() }))
-        );
+        const key = `${uid}:${name}`;
+        const remoteRecords = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+        let localRecords = [];
+        try {
+            const stored = JSON.parse(localStorage.getItem(localCollectionKey(uid, name)) || "[]");
+            if (Array.isArray(stored)) localRecords = stored;
+        } catch (error) {
+            console.error("Could not read the device backup:", error);
+        }
+
+        // Prefer the cloud version of a record, and recover device-only records.
+        const merged = new Map(localRecords.map(record => [String(record.id), record]));
+        for (const record of remoteRecords) merged.set(String(record.id), record);
+        const records = [...merged.values()];
+        remoteCollectionCache.set(key, records);
+        try {
+            localStorage.setItem(localCollectionKey(uid, name), JSON.stringify(records));
+        } catch (error) {
+            console.error("Could not refresh the device backup:", error);
+        }
+        if (records.length !== remoteRecords.length) {
+            await syncRemoteCollection(uid, name, remoteRecords, records);
+        }
     }));
 }
+
+window.addEventListener("online", async () => {
+    if (!firebaseConfigured || !currentUser) return;
+    const uid = currentUser.uid;
+    try {
+        await loadRemoteCollections(uid);
+        if (currentUser?.uid !== uid) return;
+        applyLocalUser(currentUser);
+        appMessage.textContent = "";
+    } catch (error) {
+        console.error("Could not sync the saved device copy:", error);
+    }
+});
 
 function newLocalId() {
     return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -1307,10 +1347,10 @@ function startFirebaseSession() {
             checkCalendarReminders();
         } catch (error) {
             console.error("Could not load the Firebase user's data:", error);
-            currentUser = null;
-            authSection.classList.remove("hidden");
-            appSection.classList.add("hidden");
-            authMessage.textContent = t("firebaseLoadFailed");
+            // Keep the signed-in session usable with its device backup.
+            remoteCollectionCache.clear();
+            applyLocalUser(appUser);
+            appMessage.textContent = t("network");
         }
     });
 }
