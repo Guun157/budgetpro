@@ -107,7 +107,9 @@ $("selectedSavingsPlan").addEventListener("submit", event => {
     if (!plan || !Number.isSafeInteger(amount) || amount <= 0) return;
     const previousAmount = Number(plan.currentAmount) || 0;
     const nextAmount = previousAmount + amount;
-    const completedNow = previousAmount < Number(plan.targetAmount) && nextAmount >= Number(plan.targetAmount);
+    const targetAmount = Number(plan.targetAmount) || 0;
+    const reachedTarget = targetAmount > 0 && nextAmount >= targetAmount;
+    const completedNow = reachedTarget && !plan.completedAt;
     updateLocalRecord(currentUser.uid, "sbSavingsPlans", plan.id, {
         currentAmount: nextAmount,
         deposits: [...(plan.deposits || []), { amount, date: today }],
@@ -277,6 +279,15 @@ function activateSection(sectionId) {
     sectionMenuToggle.setAttribute("aria-expanded", "false");
     activeSectionId = sectionId;
     updateSectionMenuLabel();
+    if (currentUser) {
+        try {
+            localStorage.setItem(`sb_last_section_${currentUser.uid}`, sectionId);
+        } catch (error) {
+            console.error("Could not remember the active section:", error);
+        }
+    }
+    if (sectionId === "achievementsSection") renderAchievements();
+    if (sectionId === "savingsSection") renderSavingsPlans();
     document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -1217,9 +1228,18 @@ async function loadRemoteCollections(uid) {
             console.error("Could not read the device backup:", error);
         }
 
-        // Prefer the cloud version of a record, and recover device-only records.
-        const merged = new Map(localRecords.map(record => [String(record.id), record]));
+        // Use the newest copy for each record.  A local save must not be
+        // overwritten by an older copy that has not reached Firestore yet.
+        const merged = new Map();
         for (const record of remoteRecords) merged.set(String(record.id), record);
+        for (const localRecord of localRecords) {
+            const id = String(localRecord.id);
+            const remoteRecord = merged.get(id);
+            if (!remoteRecord ||
+                (Number(localRecord.updatedAt) || 0) >= (Number(remoteRecord.updatedAt) || 0)) {
+                merged.set(id, localRecord);
+            }
+        }
         const records = [...merged.values()];
         remoteCollectionCache.set(key, records);
         try {
@@ -1227,9 +1247,7 @@ async function loadRemoteCollections(uid) {
         } catch (error) {
             console.error("Could not refresh the device backup:", error);
         }
-        if (records.length !== remoteRecords.length) {
-            await syncRemoteCollection(uid, name, remoteRecords, records);
-        }
+        await syncRemoteCollection(uid, name, remoteRecords, records);
     }));
 }
 
@@ -1252,7 +1270,7 @@ function newLocalId() {
 
 function addLocalRecord(uid, name, data) {
     const records = readLocalCollection(uid, name);
-    const record = { id: newLocalId(), ...data };
+    const record = { id: newLocalId(), ...data, updatedAt: Date.now() };
     records.push(record);
     writeLocalCollection(uid, name, records);
     return record;
@@ -1262,7 +1280,7 @@ function updateLocalRecord(uid, name, id, changes) {
     const records = readLocalCollection(uid, name);
     const index = records.findIndex(record => record.id === id);
     if (index < 0) throw new Error("Local record was not found");
-    records[index] = { ...records[index], ...changes };
+    records[index] = { ...records[index], ...changes, updatedAt: Date.now() };
     writeLocalCollection(uid, name, records);
 }
 
