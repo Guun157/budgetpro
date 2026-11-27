@@ -691,3 +691,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     .header-brand .brand-title { font-size: clamp(27px, 7vw, 34px) !important; }
     .auth-brand .brand-logo { width: 150px; height: 150px; }
 }
+
+.intro-hero { padding: 24px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(135deg, var(--accent-soft), var(--surface-2)); }
+.intro-kicker { display: inline-block; margin-bottom: 6px; color: var(--accent-dark); font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+.intro-hero h2 { margin-bottom: 8px; font-size: 24px; }
+.intro-hero p { max-width: 760px; color: var(--muted); }
+.intro-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.intro-card { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); }
+.intro-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 14px; background: var(--accent-soft); color: var(--accent-dark); font-size: 21px; }
+.intro-card h3 { margin: 12px 0 6px; }
+.intro-card p, .intro-storage { color: var(--muted); font-size: 14px; }
+.intro-howto { margin-top: 18px; padding: 20px 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); }
+.intro-howto h3 { margin: 0 0 12px; }
+.intro-howto ol { margin: 0; padding-left: 22px; color: var(--muted); }
+.intro-howto li { padding: 4px 0 4px 4px; }
+.intro-storage { margin-top: 16px; padding: 14px 16px; border-left: 4px solid var(--accent); border-radius: 10px; background: var(--surface-2); }
+@media (max-width: 600px) { .intro-hero { padding: 20px 16px; } .intro-hero h2 { font-size: 21px; } .intro-grid { grid-template-columns: 1fr; gap: 10px; } .intro-card { padding: 16px; } }
