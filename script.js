@@ -1,4 +1,30 @@
-// Local-only mode: accounts and budget data stay in this browser's localStorage.
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {
+    createUserWithEmailAndPassword,
+    getAuth,
+    onAuthStateChanged,
+    signInWithEmailAndPassword,
+    signOut
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {
+    collection,
+    deleteDoc,
+    doc,
+    getFirestore,
+    getDocs,
+    setDoc
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const firebaseConfigured = Object.values(firebaseConfig).every(value =>
+    typeof value === "string" && value.trim() && !value.startsWith("YOUR_")
+);
+const firebaseApp = firebaseConfigured ? initializeApp(firebaseConfig) : null;
+const firebaseAuth = firebaseApp ? getAuth(firebaseApp) : null;
+const firestore = firebaseApp ? getFirestore(firebaseApp) : null;
+const remoteCollectionCache = new Map();
+const remoteWriteQueue = new Map();
+const firestoreCollections = ["transactions", "sbSavingsPlans", "sbCalendarEntries"];
 
 // =====================================
 // 1. ELEMENTS
@@ -215,14 +241,14 @@ async function resizeAchievementImage(file) {
     if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
     const bitmap = await createImageBitmap(file);
     const canvas = document.createElement("canvas");
-    canvas.width = 3000;
-    canvas.height = 3000;
+    canvas.width = 1000;
+    canvas.height = 1000;
     const cropSize = Math.min(bitmap.width, bitmap.height);
     const cropX = (bitmap.width - cropSize) / 2;
     const cropY = (bitmap.height - cropSize) / 2;
-    canvas.getContext("2d").drawImage(bitmap, cropX, cropY, cropSize, cropSize, 0, 0, 3000, 3000);
+    canvas.getContext("2d").drawImage(bitmap, cropX, cropY, cropSize, cropSize, 0, 0, 1000, 1000);
     bitmap.close();
-    const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Could not process image.")), "image/jpeg", 0.82));
+    const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Could not process image.")), "image/jpeg", 0.68));
     return await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
@@ -374,6 +400,9 @@ const translations = {
         wrongPassword: "비밀번호가 올바르지 않습니다.",
         tooMany: "요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
         network: "네트워크 연결을 확인하세요.",
+        firebaseSetupNeeded: "Firebase 설정을 완료한 뒤 이메일 로그인을 사용할 수 있습니다.",
+        firebaseLoadFailed: "계정은 로그인됐지만 데이터를 불러오지 못했습니다. Firestore 규칙과 Firebase 설정을 확인하세요.",
+        firebaseAuthDisabled: "Firebase Console에서 이메일/비밀번호 로그인을 켜 주세요.",
         unknownError: "오류가 발생했습니다. 다시 시도하세요.",
 
         savingsTitle: "💰 나의 저축",
@@ -504,6 +533,9 @@ const translations = {
         wrongPassword: "Incorrect password.",
         tooMany: "Too many requests. Try again later.",
         network: "Please check your internet connection.",
+        firebaseSetupNeeded: "Finish Firebase setup to use email sign-in.",
+        firebaseLoadFailed: "Signed in, but data could not be loaded. Check Firebase settings and Firestore rules.",
+        firebaseAuthDisabled: "Enable Email/Password sign-in in Firebase Console.",
         unknownError: "An error occurred. Please try again.",
 
         savingsTitle: "💰 My Savings",
@@ -634,6 +666,9 @@ const translations = {
         wrongPassword: "Нууц үг буруу байна.",
         tooMany: "Хэт олон хүсэлт байна. Дараа дахин оролдоно уу.",
         network: "Интернет холболтоо шалгана уу.",
+        firebaseSetupNeeded: "Имэйлээр нэвтрэхийн тулд Firebase тохиргоог эхлээд хийнэ үү.",
+        firebaseLoadFailed: "Нэвтэрсэн ч мэдээлэл ачаалж чадсангүй. Firebase тохиргоо болон Firestore дүрмээ шалгана уу.",
+        firebaseAuthDisabled: "Firebase Console дээр Email/Password нэвтрэлтийг идэвхжүүлнэ үү.",
         unknownError: "Алдаа гарлаа. Дахин оролдоно уу.",
 
         savingsTitle: "💰 Миний хуримтлал",
@@ -769,7 +804,7 @@ const extraTranslations = {
         acNote: "Тэмдэглэл", acPhoto: "Зураг", acSave: "Хадгалах", acRemovePhoto: "Зургийг арилгах",
         acCompletedOn: "Биелүүлсэн өдөр:", acBack: "Буцах",
         rcReading: "Баримтыг уншиж байна...",
-        rcAmountFound: "Дүнг бөглөлө. Хадгахаас өмнө шалгаарай.",
+        rcAmountFound: "Дүнг автоматаар бөглөлөө. Хадгалахаас өмнө шалгаарай.",
         rcDateMissing: "Огноог таньж чадсангүй, гараар шалгаарай.",
         rcNoAmount: "Дүнг таньж чадсангүй. Гараар оруулна уу.",
         rcFailed: "Зургийг уншиж чадсангүй. Дахин оролдоорой."
@@ -958,7 +993,11 @@ function getAuthError(error) {
         "auth/user-not-found": "userNotFound",
         "auth/wrong-password": "wrongPassword",
         "auth/too-many-requests": "tooMany",
-        "auth/network-request-failed": "network"
+        "auth/network-request-failed": "network",
+        "auth/operation-not-allowed": "firebaseAuthDisabled",
+        "auth/invalid-api-key": "firebaseSetupNeeded",
+        "auth/unauthorized-domain": "firebaseSetupNeeded",
+        "auth/configuration-not-found": "firebaseSetupNeeded"
     };
 
     return t(map[error.code] || "unknownError");
@@ -972,16 +1011,24 @@ authForm.addEventListener("submit", async event => {
     authMessage.textContent = "";
 
     try {
-        let user;
         if (isSignup) {
             if (password !== confirmPasswordInput.value) throw new Error("passwordMismatch");
-            user = await createLocalAccount(email, password);
+            if (firebaseConfigured) {
+                await createUserWithEmailAndPassword(firebaseAuth, email, password);
+            } else {
+                const user = await createLocalAccount(email, password);
+                applyLocalUser(user);
+            }
             authMessage.textContent = t("signupSuccess");
         } else {
-            user = await signInLocalAccount(email, password);
+            if (firebaseConfigured) {
+                await signInWithEmailAndPassword(firebaseAuth, email, password);
+            } else {
+                const user = await signInLocalAccount(email, password);
+                applyLocalUser(user);
+            }
             authMessage.textContent = t("loginSuccess");
         }
-        applyLocalUser(user);
         authForm.reset();
         updateAuthMode();
     } catch (error) {
@@ -1000,7 +1047,15 @@ function localCollectionKey(uid, name) {
     return `sb_local_${uid}_${name}_v1`;
 }
 
+function remoteCollectionRef(uid, name) {
+    return collection(firestore, "users", uid, "collections", name, "records");
+}
+
 function readLocalCollection(uid, name) {
+    if (firebaseConfigured) {
+        return remoteCollectionCache.get(`${uid}:${name}`) || [];
+    }
+
     try {
         const value = JSON.parse(localStorage.getItem(localCollectionKey(uid, name)) || "[]");
         return Array.isArray(value) ? value : [];
@@ -1011,7 +1066,72 @@ function readLocalCollection(uid, name) {
 }
 
 function writeLocalCollection(uid, name, records) {
+    if (firebaseConfigured) {
+        const key = `${uid}:${name}`;
+        const previous = remoteCollectionCache.get(key) || [];
+        remoteCollectionCache.set(key, records);
+
+        void syncRemoteCollection(uid, name, previous, records).catch(error => {
+            console.error("Could not sync data to Firestore:", error);
+            if (currentUser?.uid === uid && appMessage) appMessage.textContent = t("saveFailed");
+        });
+        return;
+    }
+
     localStorage.setItem(localCollectionKey(uid, name), JSON.stringify(records));
+}
+
+async function syncRemoteCollection(uid, name, previous, records) {
+    const collectionRef = remoteCollectionRef(uid, name);
+    const oldRecords = new Map(previous.map(record => [String(record.id), record]));
+    const newRecords = new Map(records.map(record => [String(record.id), record]));
+    const writes = [];
+
+    for (const [id, record] of newRecords) {
+        const oldRecord = oldRecords.get(id);
+        if (oldRecord && JSON.stringify(oldRecord) === JSON.stringify(record)) continue;
+        const serialized = JSON.stringify(record);
+        if (new TextEncoder().encode(serialized).length > 700_000) {
+            throw new Error("This record is too large to sync. Choose a smaller image.");
+        }
+        writes.push(queueRemoteWrite(uid, name, id, () => setDoc(doc(collectionRef, id), record)));
+    }
+
+    for (const id of oldRecords.keys()) {
+        if (!newRecords.has(id)) {
+            writes.push(queueRemoteWrite(uid, name, id, () => deleteDoc(doc(collectionRef, id))));
+        }
+    }
+
+    await Promise.all(writes);
+}
+
+function queueRemoteWrite(uid, name, id, operation) {
+    const key = `${uid}:${name}:${id}`;
+    const previous = remoteWriteQueue.get(key) || Promise.resolve();
+    const next = previous.catch(() => {}).then(operation);
+    remoteWriteQueue.set(key, next);
+
+    return next.then(
+        result => {
+            if (remoteWriteQueue.get(key) === next) remoteWriteQueue.delete(key);
+            return result;
+        },
+        error => {
+            if (remoteWriteQueue.get(key) === next) remoteWriteQueue.delete(key);
+            throw error;
+        }
+    );
+}
+
+async function loadRemoteCollections(uid) {
+    await Promise.all(firestoreCollections.map(async name => {
+        const snapshot = await getDocs(remoteCollectionRef(uid, name));
+        remoteCollectionCache.set(
+            `${uid}:${name}`,
+            snapshot.docs.map(item => ({ id: item.id, ...item.data() }))
+        );
+    }));
 }
 
 function newLocalId() {
@@ -1097,6 +1217,32 @@ function applyLocalUser(user) {
     renderAll();
 }
 
+function startFirebaseSession() {
+    onAuthStateChanged(firebaseAuth, async user => {
+        if (!user) {
+            remoteCollectionCache.clear();
+            applyLocalUser(null);
+            return;
+        }
+
+        const appUser = { uid: user.uid, email: user.email || "" };
+        currentUser = appUser;
+        try {
+            await loadRemoteCollections(user.uid);
+            if (firebaseAuth.currentUser?.uid !== user.uid) return;
+            applyLocalUser(appUser);
+            authMessage.textContent = "";
+            checkCalendarReminders();
+        } catch (error) {
+            console.error("Could not load the Firebase user's data:", error);
+            currentUser = null;
+            authSection.classList.remove("hidden");
+            appSection.classList.add("hidden");
+            authMessage.textContent = t("firebaseLoadFailed");
+        }
+    });
+}
+
 function restoreLocalSession() {
     try {
         applyLocalUser(JSON.parse(localStorage.getItem(LOCAL_SESSION_KEY) || "null"));
@@ -1124,10 +1270,19 @@ function loadTransactions(uid) {
 // 9. LOCAL SESSION
 // =====================================
 
-$("logoutBtn").addEventListener("click", () => {
+$("logoutBtn").addEventListener("click", async () => {
     if (!confirm(t("confirmLogout"))) return;
-    localStorage.removeItem(LOCAL_SESSION_KEY);
-    applyLocalUser(null);
+    try {
+        if (firebaseConfigured) {
+            await signOut(firebaseAuth);
+        } else {
+            localStorage.removeItem(LOCAL_SESSION_KEY);
+            applyLocalUser(null);
+        }
+    } catch (error) {
+        console.error("Could not sign out:", error);
+        appMessage.textContent = t("logoutFailed");
+    }
 });
 
 // =====================================
@@ -2116,6 +2271,12 @@ updateCalendarAmountField();
 
 applyLanguage();
 renderAll();
-restoreLocalSession();
+if (firebaseConfigured) {
+    startFirebaseSession();
+} else {
+    authSubmit.disabled = true;
+    authMessage.textContent = t("firebaseSetupNeeded");
+    restoreLocalSession();
+}
 checkCalendarReminders();
 setInterval(checkCalendarReminders, 30000);
