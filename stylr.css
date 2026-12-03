@@ -636,7 +636,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .calendar-toolbar button { width: 42px; height: 42px; border: 1px solid #45404f; border-radius: 12px; background: #26232d; color: #e8e0ef; font-size: 22px; }
 .calendar-weekdays, .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .calendar-weekdays { margin-bottom: 6px; text-align: center; color: #b8b1c1; font-size: 12px; font-weight: 700; }
-.calendar-day { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; padding: 8px 3px; border: 1px solid #393442; border-radius: 11px; background: #24212a; color: #f2eef5; font: inherit; }
+.calendar-day { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; padding: 8px 3px; border: 1px solid #393442; border-radius: 11px; background: var(--surface); color: var(--text); font: inherit; }
 .calendar-day:hover { background: #302b37; border-color: #746784; }
 .calendar-day.selected { background: #342e3d; border-color: #b9a3cf; box-shadow: inset 0 0 0 1px #b9a3cf; }
 .calendar-day.outside-month { opacity: .42; }
